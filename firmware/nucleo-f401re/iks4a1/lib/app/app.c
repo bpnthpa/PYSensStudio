@@ -22,12 +22,12 @@ AppError_t app_init(UART_HandleTypeDef *huart, I2C_HandleTypeDef *hi2c) {
   return APP_ERROR_NONE;
 }
 
-
 void app_run(void) {
   return;
   while (1) {
     switch (appState) {
     case APP_STATE_INIT:
+      return; // ran before initialization
       break;
     case APP_STATE_COMMAND:
       break;

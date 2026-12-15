@@ -1,4 +1,5 @@
 #include "serial.h"
+#include "stdbool.h"
 
 static UART_HandleTypeDef *serial_uart_handle;
 
@@ -26,4 +27,11 @@ size_t serial_read(uint8_t *buf, size_t len) {
     return 0;
   }
   return len;
+}
+
+bool serial_read_ready(void) {
+  if (serial_uart_handle == NULL) {
+    return false;
+  }
+  return __HAL_UART_GET_FLAG(serial_uart_handle, UART_FLAG_RXNE) != RESET;
 }
