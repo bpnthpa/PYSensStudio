@@ -12,6 +12,10 @@
 #define MAX_LOG_BUF_SIZE 256
 static char logOut[MAX_LOG_BUF_SIZE];
 
+
+// int _write(int file, char *ptr, int len){}
+// int _read(int file, char *ptr, int len){}
+
 int log0f(const char *__restrict fmt, ...) {
 
 #ifdef DEBUG

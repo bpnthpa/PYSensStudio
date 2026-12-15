@@ -26,7 +26,7 @@ typedef enum AppError {
 } AppError_t;
 
  AppError_t app_init(UART_HandleTypeDef *huart, I2C_HandleTypeDef *hi2c);
-
+ void app_run(void);
 
 #endif /* LIB_APP_APP_H_ */
 

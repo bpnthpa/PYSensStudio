@@ -1,0 +1,16 @@
+#ifndef LIB_SERIAL_SERIAL_H
+#define LIB_SERIAL_SERIAL_H
+
+#include "stm32f4xx_hal.h"
+
+typedef enum SerialError {
+  SERIAL_ERROR_NONE = 0,
+  SERIAL_ERROR_UNKNOWN = -1
+}SerialError_t;
+
+SerialError_t serial_init(UART_HandleTypeDef *);
+
+size_t serial_write(const uint8_t *buf, size_t len);
+size_t serial_read(uint8_t *buf, size_t len);
+
+#endif // LIB_SERIAL_SERIAL_H
