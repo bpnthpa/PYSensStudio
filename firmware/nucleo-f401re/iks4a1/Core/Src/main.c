@@ -115,7 +115,7 @@ int main(void)
     Error_Handler();
   }
   app_run();
-  Error_Handler();
+  printf("Application Exited.\n");
   /* USER CODE END 2 */
 
   /* Infinite loop */
