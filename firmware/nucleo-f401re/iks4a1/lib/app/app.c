@@ -22,38 +22,35 @@ static AppState_t app_state = APP_STATE_INIT;
 static UART_HandleTypeDef *app_uart_handle = NULL;
 static I2C_HandleTypeDef *app_i2c_handle = NULL;
 
-static uint16_t command_length = 0;
-static int command_ready = 0;
 static uint8_t rx_buf[256];
 static uint8_t tx_buf[256];
 
 static uint8_t buf[256];
 static int pos = 0;
 
-void handle_command(void) {
+typedef struct cmd {
+  const char *name;
+  const char *usage;
+  const char *help;
+  void (*handler)(void);
+} cmd_t;
 
-  do {
-    pos += serial_read(buf + pos, sizeof(buf) - pos);
-  } while (buf[pos - 1] != '\n');
-  buf[pos] = '\0';
+static void cmd_help(void);
+static void cmd_write(void);
+static void cmd_start(void);
+static void cmd_stop(void);
+static void handle_command(void);
 
-  char *command = strtok((char *)buf, " \t\r\n");
-  if (strcmp(command, "READY") == 0) {
-    // handle READY command
-    printf("OK\r\n");
-  } else if (strcmp(command, "HELP") == 0) {
-    // handle HELP command
-    printf("AVAILABLE COMMANDS:\r\n");
-    printf("HELP                    Print this message\r\n");
-    printf("LOAD <address> <value>  Load a value into the register address\r\n");
-    printf("START                   Start streaming\r\n");
-    printf("STOP                    Stop streaming\r\n");
-  } else {
-    // handle unknown command
-    printf("UNKNOWN: %s\r\n", command);
-  }
-  pos = 0; // reset position after handling complete line
-}
+// clang-format off
+/* @formatter:off */
+static const cmd_t commands[] = {
+    { "HELP",  "",                 "Print this message",            cmd_help  },
+    { "WRITE", "<reg> <value>",    "Write one register",            cmd_write },
+    { "START", "",                 "Start streaming",               cmd_start },
+    { "STOP",  "",                 "Stop streaming",                cmd_stop  },
+};
+// clang-format on
+/* @formatter:on */
 
 AppError_t app_init(UART_HandleTypeDef *huart, I2C_HandleTypeDef *hi2c) {
   app_uart_handle = huart;
@@ -68,7 +65,10 @@ AppError_t app_init(UART_HandleTypeDef *huart, I2C_HandleTypeDef *hi2c) {
     return APP_ERROR_INIT;
   }
 
-  printf("WELCOME\r\n");
+  printf("/********************************************************\r\n");
+  printf(" * Welcome\r\n");
+  printf(" ********************************************************/\r\n");
+  cmd_help();
 
   app_state = APP_STATE_IDLE;
   return APP_ERROR_NONE;
@@ -88,8 +88,6 @@ void app_run(void) {
       break;
     case APP_STATE_COMMAND:
       handle_command();
-      command_length = 0;
-      command_ready = 0;
       app_state = APP_STATE_IDLE;
       break;
     case APP_STATE_STREAM:
@@ -99,3 +97,40 @@ void app_run(void) {
     }
   }
 }
+
+void handle_command(void) {
+
+  do {
+    pos += serial_read(buf + pos, sizeof(buf) - pos);
+  } while (buf[pos - 1] != '\n');
+  buf[pos] = '\0';
+
+  char *command = strtok((char *)buf, " \t\r\n");
+  if (strcmp(command, "READY") == 0) {
+    // handle READY command
+    printf("OK\r\n");
+  } else if (strcmp(command, "HELP") == 0) {
+    // handle HELP command
+    printf("AVAILABLE COMMANDS:\r\n");
+    printf("HELP                    Print this message\r\n");
+    printf(
+        "WRITE <address> <value>  Load a value into the register address\r\n");
+    printf("START                   Start streaming\r\n");
+    printf("STOP                    Stop streaming\r\n");
+  } else {
+    // handle unknown command
+    printf("UNKNOWN: %s\r\n", command);
+  }
+  pos = 0; // reset position after handling complete line
+}
+
+void cmd_help(void) {
+  printf("AVAILABLE COMMANDS:\r\n");
+  for (size_t i = 0; i < sizeof commands / sizeof commands[0]; i++)
+    printf("%-6s %-16s %s\r\n", commands[i].name, commands[i].usage,
+           commands[i].help);
+}
+
+void cmd_start(void) {}
+void cmd_stop(void) {}
+void cmd_write(void) {}
