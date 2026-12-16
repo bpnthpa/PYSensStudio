@@ -41,6 +41,13 @@ void handle_command(void) {
   if (strcmp(command, "READY") == 0) {
     // handle READY command
     printf("OK\r\n");
+  } else if (strcmp(command, "HELP") == 0) {
+    // handle HELP command
+    printf("AVAILABLE COMMANDS:\r\n");
+    printf("HELP                    Print this message\r\n");
+    printf("LOAD <address> <value>  Load a value into the register address\r\n");
+    printf("START                   Start streaming\r\n");
+    printf("STOP                    Stop streaming\r\n");
   } else {
     // handle unknown command
     printf("UNKNOWN: %s\r\n", command);
@@ -61,7 +68,7 @@ AppError_t app_init(UART_HandleTypeDef *huart, I2C_HandleTypeDef *hi2c) {
     return APP_ERROR_INIT;
   }
 
-  serial_write((uint8_t *)"WELCOME\r\n", 9);
+  printf("WELCOME\r\n");
 
   app_state = APP_STATE_IDLE;
   return APP_ERROR_NONE;
