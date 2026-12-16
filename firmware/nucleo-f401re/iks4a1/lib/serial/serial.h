@@ -16,10 +16,14 @@ typedef enum SerialError {
   SERIAL_ERROR_UNKNOWN = -1
 } SerialError_t;
 
-SerialError_t serial_init(UART_HandleTypeDef *);
+SerialError_t serial_init(UART_HandleTypeDef *, uint8_t *rx_buffer,
+                          size_t rx_len, uint8_t *tx_buffer, size_t tx_len);
 
 size_t serial_write(const uint8_t *buf, size_t len);
+size_t serial_read_ready(void);
 size_t serial_read(uint8_t *buf, size_t len);
-#define serial_printf(...) printf(__VA_ARGS__)
+
+// #define serial_printf(...) printf(__VA_ARGS__)
+#define serial_printf(...) {}
 
 #endif // LIB_SERIAL_SERIAL_H
