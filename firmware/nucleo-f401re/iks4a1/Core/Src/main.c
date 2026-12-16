@@ -306,6 +306,13 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(LSM6DSO16IS_INT2_GPIO_Port, &GPIO_InitStruct);
 
+  /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(LSM6DSO16IS_INT1_EXTI_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(LSM6DSO16IS_INT1_EXTI_IRQn);
+
+  HAL_NVIC_SetPriority(LSM6DSO16IS_INT2_EXTI_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(LSM6DSO16IS_INT2_EXTI_IRQn);
+
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 
   /* USER CODE END MX_GPIO_Init_2 */

@@ -61,6 +61,7 @@ void Error_Handler(void);
 #define B1_GPIO_Port GPIOC
 #define LSM6DSO16IS_INT1_Pin GPIO_PIN_0
 #define LSM6DSO16IS_INT1_GPIO_Port GPIOC
+#define LSM6DSO16IS_INT1_EXTI_IRQn EXTI0_IRQn
 #define USART_TX_Pin GPIO_PIN_2
 #define USART_TX_GPIO_Port GPIOA
 #define USART_RX_Pin GPIO_PIN_3
@@ -69,6 +70,7 @@ void Error_Handler(void);
 #define LD2_GPIO_Port GPIOA
 #define LSM6DSO16IS_INT2_Pin GPIO_PIN_8
 #define LSM6DSO16IS_INT2_GPIO_Port GPIOA
+#define LSM6DSO16IS_INT2_EXTI_IRQn EXTI9_5_IRQn
 #define TMS_Pin GPIO_PIN_13
 #define TMS_GPIO_Port GPIOA
 #define TCK_Pin GPIO_PIN_14
