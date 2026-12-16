@@ -111,7 +111,9 @@ int main(void)
   MX_USART2_UART_Init();
   MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
-  app_init(&huart2, &hi2c1);
+  if (app_init(&huart2, &hi2c1) != APP_ERROR_NONE) {
+    Error_Handler();
+  }
   app_run();
   Error_Handler();
   /* USER CODE END 2 */

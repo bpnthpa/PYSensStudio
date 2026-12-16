@@ -47,6 +47,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
     lib/app/app.c
     lib/serial/serial.c
+    lib/sensor/sensor.c
 )
 
 # Add include paths
