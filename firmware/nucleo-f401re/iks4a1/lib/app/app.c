@@ -9,9 +9,18 @@
 #include "sensor/sensor.h"
 #include "serial/serial.h"
 
-static AppState_t appState = APP_STATE_INIT;
+typedef enum AppState {
+  APP_STATE_INIT,
+  APP_STATE_IDLE,
+  APP_STATE_COMMAND,
+  APP_STATE_STREAM,
+} AppState_t;
+
+static AppState_t app_state = APP_STATE_INIT;
 static UART_HandleTypeDef *app_uart_handle = NULL;
 static I2C_HandleTypeDef *app_i2c_handle = NULL;
+
+static uint16_t command_length = 0;
 
 AppError_t app_init(UART_HandleTypeDef *huart, I2C_HandleTypeDef *hi2c) {
   app_uart_handle = huart;
@@ -25,19 +34,31 @@ AppError_t app_init(UART_HandleTypeDef *huart, I2C_HandleTypeDef *hi2c) {
     return APP_ERROR_INIT;
   }
 
-  appState = APP_STATE_COMMAND;
+  app_state = APP_STATE_IDLE;
   return APP_ERROR_NONE;
 }
 
+static int command_ready = 0;
+static uint8_t rx_buf[256];
+
 void app_run(void) {
-  return;
   while (1) {
-    switch (appState) {
+    switch (app_state) {
     case APP_STATE_INIT:
       return; // ran before initialization
       break;
+    case APP_STATE_IDLE:
+      HAL_UARTEx_ReceiveToIdle_DMA(app_uart_handle, rx_buf, sizeof rx_buf);
+      __WFI();
+      if (command_ready) {
+        app_state = APP_STATE_COMMAND;
+      }
+      break;
     case APP_STATE_COMMAND:
-      
+      serial_write(rx_buf, command_length);
+      command_length = 0;
+      command_ready = 0;
+      app_state = APP_STATE_IDLE;
       break;
     case APP_STATE_STREAM:
       break;
@@ -45,4 +66,12 @@ void app_run(void) {
       break;
     }
   }
+}
+
+void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
+  //if (huart != app_uart_handle) {
+  //  return;
+  //}
+  command_length = Size;
+  command_ready = 1;
 }

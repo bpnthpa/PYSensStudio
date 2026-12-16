@@ -10,12 +10,6 @@
 
 #include "stm32f4xx_hal.h"
 
-typedef enum AppState {
-  APP_STATE_INIT,
-  APP_STATE_COMMAND,
-  APP_STATE_STREAM,
-} AppState_t;
-
 typedef enum AppError {
   APP_ERROR_NONE,
   APP_ERROR_INIT,
