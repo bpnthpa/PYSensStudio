@@ -37,7 +37,7 @@ SensorError_t sensor_scan(void) {
   if (sensor_i2c_handle == NULL)
     return SENSOR_ERROR_INIT;
 
-  s_present = 0;
+  int failed = 0;
 
   for (sensor_id_t id = 0; id < SENSOR_COUNT; id++) {
     const sensor_desc_t *s = &sensors[id];
@@ -45,6 +45,7 @@ SensorError_t sensor_scan(void) {
 
     if (sensor_read(id, s->who_am_i_reg, &value, 1) != SENSOR_ERROR_NONE) {
       serial_printf("%s: no answer at 0x%02X\r\n", s->name, s->address);
+      failed++;
       continue;
     }
     if (value != s->who_am_i_value) {
@@ -53,12 +54,10 @@ SensorError_t sensor_scan(void) {
       continue;
     }
 
-    s_present |= 1UL << id;
     serial_printf("%s: found at 0x%02X\r\n", s->name, s->address);
   }
 
-  return (s_present == (1UL << SENSOR_COUNT) - 1) ? SENSOR_ERROR_NONE
-                                                  : SENSOR_ERROR_SCAN;
+  return (failed == 0) ? SENSOR_ERROR_NONE : SENSOR_ERROR_SCAN;
 }
 
 int sensor_is_present(sensor_id_t id) {
