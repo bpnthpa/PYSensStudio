@@ -20,19 +20,14 @@ size_t serial_write(const uint8_t *buf, size_t len) {
   return len;
 }
 
+
 size_t serial_read(uint8_t *buf, size_t len) {
   if (serial_uart_handle == NULL) {
     return 0;
   }
-  if (HAL_UART_Receive(serial_uart_handle, buf, len, HAL_MAX_DELAY) != HAL_OK) {
+  if (HAL_UARTEx_ReceiveToIdle_DMA(serial_uart_handle, buf, len) != HAL_OK) {
     return 0;
   }
   return len;
 }
 
-bool serial_read_ready(void) {
-  if (serial_uart_handle == NULL) {
-    return false;
-  }
-  return __HAL_UART_GET_FLAG(serial_uart_handle, UART_FLAG_RXNE) != RESET;
-}

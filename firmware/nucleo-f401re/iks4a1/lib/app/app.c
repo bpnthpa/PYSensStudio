@@ -48,14 +48,16 @@ void app_run(void) {
       return; // ran before initialization
       break;
     case APP_STATE_IDLE:
-      HAL_UARTEx_ReceiveToIdle_DMA(app_uart_handle, rx_buf, sizeof rx_buf);
+      serial_read( rx_buf, sizeof rx_buf);
       __WFI();
       if (command_ready) {
         app_state = APP_STATE_COMMAND;
       }
       break;
     case APP_STATE_COMMAND:
-      serial_write(rx_buf, command_length);
+      if (serial_write(rx_buf, command_length) != command_length) {
+        return; // handle error
+      }
       command_length = 0;
       command_ready = 0;
       app_state = APP_STATE_IDLE;
