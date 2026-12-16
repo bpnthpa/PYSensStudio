@@ -2,11 +2,19 @@
 #define LIB_SERIAL_SERIAL_H
 
 #include "stm32f4xx_hal.h"
+#include <stdio.h>
+
+#define panic(...)                                                             \
+  {                                                                            \
+    serial_printf(__VA_ARGS__);                                                \
+    while (1) {                                                                \
+    }                                                                          \
+  }
 
 typedef enum SerialError {
   SERIAL_ERROR_NONE = 0,
   SERIAL_ERROR_UNKNOWN = -1
-}SerialError_t;
+} SerialError_t;
 
 SerialError_t serial_init(UART_HandleTypeDef *);
 

@@ -4,6 +4,7 @@
 
 static UART_HandleTypeDef *serial_uart_handle;
 
+
 SerialError_t serial_init(UART_HandleTypeDef *huart) {
   serial_uart_handle = huart;
   return SERIAL_ERROR_NONE;
