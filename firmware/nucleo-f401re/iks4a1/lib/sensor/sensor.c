@@ -48,15 +48,16 @@ SensorError_t sensor_scan() {
     if (HAL_I2C_Mem_Read(sensor_i2c_handle, address, who_am_i_reg,
                          I2C_MEMADD_SIZE_8BIT, &who_am_i, 1,
                          SENSOR_TIMEOUT) != HAL_OK) {
+      printf("Failed to read sensor %s: address 0x%02X\n", name, address);
       return SENSOR_ERROR_READ;
     }
 
     if (who_am_i != who_am_i_expected) {
-        printf("Failed sensor %s: address 0x%02X, who_am_i 0x%02X, expected 0x%02X\n", name, address, who_am_i, who_am_i_expected);
+        printf("Invalid who_am_i from sensor %s: address 0x%02X, got 0x%02X, expected 0x%02X\n", name, address, who_am_i, who_am_i_expected);
       return SENSOR_ERROR_SCAN;
     }
     else{
-        printf("Found %s : address 0x%02X, who_am_i 0x%02X\n", name, address, who_am_i);
+        printf("Found sensor %s : address 0x%02X, who_am_i 0x%02X\n", name, address, who_am_i);
     }
   }
   return SENSOR_ERROR_NONE;
