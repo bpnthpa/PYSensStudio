@@ -37,7 +37,7 @@ void app_run(void) {
       return; // ran before initialization
       break;
     case APP_STATE_COMMAND:
-
+      
       break;
     case APP_STATE_STREAM:
       break;
