@@ -1,87 +1,90 @@
-#include "sensor.h"
 #include <stdio.h>
+
+#include "sensor.h"
+#include "serial/serial.h"
+
 
 #define SENSOR_TIMEOUT 10
 
-typedef enum LSM6DSO16IS_Register {
-    WHO_AM_I = 0x0F,
-} LSM6DSO16IS_Register_t;
 
-Sensor_t sensors[] = {
-    {.id = SENSOR_LSM6DSO16IS, .address = 0x6A, .who_am_i = 0b00100010}
+typedef struct {
+  const char *name;
+  uint8_t address; /* 7-bit */
+  uint8_t who_am_i_reg;
+  uint8_t who_am_i_value;
+} sensor_desc_t;
+
+static const sensor_desc_t sensors[SENSOR_COUNT] = {
+    [SENSOR_LSM6DSO16IS] = {"LSM6DSO16IS", 0x6A, 0x0F, 0x22},
+    [SENSOR_LSM6DSV16X] = {"LSM6DSV16X", 0x6B, 0x0F, 0x70},
 };
 
-
-I2C_HandleTypeDef *sensor_i2c_handle = NULL;
+static uint32_t s_present; /* bit n set = sensor n found and verified */
+static I2C_HandleTypeDef *sensor_i2c_handle;
 
 SensorError_t sensor_init(I2C_HandleTypeDef *hi2c) {
-  // Initialize the sensor with the provided I2C handle
+  if (hi2c == NULL)
+    return SENSOR_ERROR_INIT;
   sensor_i2c_handle = hi2c;
-
   if (sensor_scan() != SENSOR_ERROR_NONE) {
     return SENSOR_ERROR_SCAN;
   }
-
+  serial_printf("Sensor scan success!\r\n");
   return SENSOR_ERROR_NONE;
 }
 
-SensorError_t sensor_scan() {
-  if (sensor_i2c_handle == NULL) {
+SensorError_t sensor_scan(void) {
+  if (sensor_i2c_handle == NULL)
     return SENSOR_ERROR_INIT;
-  }
-  for (int i = 0; i < sizeof(sensors) / sizeof(Sensor_t); i++) {
-    uint8_t who_am_i;
-    uint8_t address, who_am_i_reg, who_am_i_expected;
-    const char *name;
-    switch (sensors[i].id) {
-    case SENSOR_LSM6DSO16IS:
-        name = "LSM6DSO16IS";
-      address = sensors[i].address << 1;
-      who_am_i_reg = WHO_AM_I;
-      who_am_i_expected = sensors[i].who_am_i;
-      break;
-    default:
-      return SENSOR_ERROR_INIT;
-      break;
+
+  s_present = 0;
+
+  for (sensor_id_t id = 0; id < SENSOR_COUNT; id++) {
+    const sensor_desc_t *s = &sensors[id];
+    uint8_t value;
+
+    if (sensor_read(id, s->who_am_i_reg, &value, 1) != SENSOR_ERROR_NONE) {
+      serial_printf("%s: no answer at 0x%02X\r\n", s->name, s->address);
+      continue;
     }
-    address = sensors[i].address << 1;
-    if (HAL_I2C_Mem_Read(sensor_i2c_handle, address, who_am_i_reg,
-                         I2C_MEMADD_SIZE_8BIT, &who_am_i, 1,
-                         SENSOR_TIMEOUT) != HAL_OK) {
-      printf("Failed to read sensor %s: address 0x%02X\n", name, address);
-      return SENSOR_ERROR_READ;
+    if (value != s->who_am_i_value) {
+      serial_printf("%s: wrong ID at 0x%02X, got 0x%02X, expected 0x%02X\r\n",
+                    s->name, s->address, value, s->who_am_i_value);
+      continue;
     }
 
-    if (who_am_i != who_am_i_expected) {
-        printf("Invalid who_am_i from sensor %s: address 0x%02X, got 0x%02X, expected 0x%02X\n", name, address, who_am_i, who_am_i_expected);
-      return SENSOR_ERROR_SCAN;
-    }
-    else{
-        printf("Found sensor %s : address 0x%02X, who_am_i 0x%02X\n", name, address, who_am_i);
-    }
+    s_present |= 1UL << id;
+    serial_printf("%s: found at 0x%02X\r\n", s->name, s->address);
   }
-  return SENSOR_ERROR_NONE;
+
+  return (s_present == (1UL << SENSOR_COUNT) - 1) ? SENSOR_ERROR_NONE
+                                                  : SENSOR_ERROR_SCAN;
 }
 
-SensorError_t sensor_read(SensorId_t sensor_id, uint8_t *data,
+int sensor_is_present(sensor_id_t id) {
+  return (id < SENSOR_COUNT) && (s_present & (1UL << id));
+}
+
+SensorError_t sensor_read(sensor_id_t sensor_id, uint8_t reg, uint8_t *data,
                           uint16_t length) {
   if (sensor_i2c_handle == NULL) {
     return SENSOR_ERROR_INIT;
   }
-  if (HAL_I2C_Master_Receive(sensor_i2c_handle, sensors[sensor_id].address << 1,
-                             data, length, SENSOR_TIMEOUT) != HAL_OK) {
+  if (HAL_I2C_Mem_Read(sensor_i2c_handle, sensors[sensor_id].address << 1, reg,
+                       I2C_MEMADD_SIZE_8BIT, data, length,
+                       SENSOR_TIMEOUT) != HAL_OK) {
     return SENSOR_ERROR_READ;
   }
   return SENSOR_ERROR_NONE;
 }
-SensorError_t sensor_write(SensorId_t sensor_id, uint8_t *data,
+SensorError_t sensor_write(sensor_id_t sensor_id, uint8_t reg, uint8_t *data,
                            uint16_t length) {
   if (sensor_i2c_handle == NULL) {
     return SENSOR_ERROR_INIT;
   }
-  if (HAL_I2C_Master_Transmit(sensor_i2c_handle,
-                              sensors[sensor_id].address << 1, data, length,
-                              SENSOR_TIMEOUT) != HAL_OK) {
+  if (HAL_I2C_Mem_Write(sensor_i2c_handle, sensors[sensor_id].address << 1, reg,
+                        I2C_MEMADD_SIZE_8BIT, data, length,
+                        SENSOR_TIMEOUT) != HAL_OK) {
     return SENSOR_ERROR_WRITE;
   }
   return SENSOR_ERROR_NONE;
