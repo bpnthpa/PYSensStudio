@@ -52,7 +52,7 @@ SensorError_t sensor_scan() {
     }
 
     if (who_am_i != who_am_i_expected) {
-        printf("Sensor scan failed for sensor %s: expected 0x%02X, got 0x%02X\n", name, who_am_i_expected, who_am_i);
+        printf("Failed sensor %s: address 0x%02X, who_am_i 0x%02X, expected 0x%02X\n", name, address, who_am_i, who_am_i_expected);
       return SENSOR_ERROR_SCAN;
     }
     else{
