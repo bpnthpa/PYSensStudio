@@ -40,7 +40,8 @@ static void cmd_write(void *);
 static void cmd_delay(void *);
 static void cmd_start(void *);
 static void cmd_stop(void *);
-static void handle_command(void *);
+
+static void handle_command(void);
 
 // clang-format off
 /* @formatter:off */
@@ -89,7 +90,7 @@ void app_run(void) {
       app_state = APP_STATE_COMMAND;
       break;
     case APP_STATE_COMMAND:
-      handle_command((void *)buf);
+      handle_command();
       app_state = APP_STATE_IDLE;
       break;
     case APP_STATE_STREAM:
@@ -100,8 +101,7 @@ void app_run(void) {
   }
 }
 
-void handle_command(void *args) {
-  uint8_t *buf = (uint8_t *)args;
+void handle_command(void) {
   int len = 0;
   do {
     len += serial_read(buf + len, sizeof(buf) - len);
