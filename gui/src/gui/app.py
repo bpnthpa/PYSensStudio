@@ -63,6 +63,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self.scan_ports()
+        self.set_status("Ready")
 
     def closeEvent(self, event) -> None:
         self.disconnect_device()
