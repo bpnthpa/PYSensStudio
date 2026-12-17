@@ -34,6 +34,7 @@ def dprint(message: str) -> None:
 class MainWindow(QMainWindow):
     BAUDRATES = (115200,)
     EXAMPLES_DIR = files(gui) / "examples"
+    EXAMPLES = ({"name": "Sensor Fusion 9D", "filename": "sensor_fusion_9d.json"},)
 
     def __init__(self) -> None:
         super().__init__()
@@ -102,6 +103,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self.progress_bar = QProgressBar()
+        self.progress_bar.setFormat("Writing %v / %m (%p%)")
         self.progress_bar.setVisible(False)
         self.statusBar().addPermanentWidget(self.progress_bar)
 
@@ -202,7 +204,7 @@ class MainWindow(QMainWindow):
         self.progress_bar.setValue(done)
 
     def on_load_status(self, status: str) -> None:
-        self.set_status(status,0)
+        self.set_status(status, 0)
 
     def on_load_finished(self) -> None:
         self.progress_bar.setVisible(False)

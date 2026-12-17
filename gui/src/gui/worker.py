@@ -1,3 +1,5 @@
+from time import monotonic
+
 from PySide6.QtCore import QThread, Signal
 
 
@@ -6,14 +8,14 @@ class LoadWorker(QThread):
     load_status = Signal(str)
     load_progress = Signal(int)
 
-    def __init__(self, device, send_command, configuration,  parent=None):
+    def __init__(self, device, send_command, configuration, parent=None):
         super().__init__(parent)
         self.device = device
         self.send_command = send_command
         self.configuration = configuration
 
     def run(self):
-        device = self.device
+        starttime = monotonic()
         configuration = self.configuration
         for index, item in enumerate(configuration):
             if "comment" in item:
@@ -30,7 +32,15 @@ class LoadWorker(QThread):
                 # print(command)
                 response = self.send_command(command.encode())
                 # print(f": {response} \r\n")
-                assert response == b"OK\r\n"
+                if response != b"OK\r\n":
+                    self.load_status.emit(
+                        f"Command failed: {command!r} -> {response!r}"
+                    )
+                    raise RuntimeError(f"Command failed: {command!r} -> {response!r}")
+
             self.load_progress.emit(index)
-        self.load_finished.emit()
+            # if(monotonic() - starttime > 1):
+            #    self.load_progress.emit(index)
+            #    starttime = monotonic()
         self.load_status.emit("Load finished")
+        self.load_finished.emit()

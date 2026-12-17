@@ -87,11 +87,7 @@ void app_run(void) {
       if (!serial_read_ready()) {
         __WFI();
       }
-      app_state = APP_STATE_COMMAND;
-      break;
-    case APP_STATE_COMMAND:
       handle_command();
-      app_state = APP_STATE_IDLE;
       break;
     case APP_STATE_STREAM:
       break;
@@ -102,6 +98,7 @@ void app_run(void) {
 }
 
 void handle_command(void) {
+  app_state = APP_STATE_IDLE;
   int len = 0;
   do {
     len += serial_read(buf + len, sizeof(buf) - len);
@@ -127,7 +124,15 @@ void handle_command(void) {
     // handle HELP command
     cmd_help("");
     printf("STOP                    Stop streaming\r\n");
-  } else {
+  }
+  else if (strcmp(command, "WRITE") == 0) {
+    //
+  }
+  else if (strcmp(command, "DELAY") == 0) {
+    cmd_delay(strtok(NULL, ""));
+  }
+  el
+  else {
     // handle unknown command
     printf("UNKNOWN: %s\r\n", command);
   }
