@@ -34,7 +34,6 @@ def dprint(message: str) -> None:
 class MainWindow(QMainWindow):
     BAUDRATES = (115200,)
     EXAMPLES_DIR = files(gui) / "examples"
-    EXAMPLES = ({"name": "Sensor Fusion 9D", "filename": "sensor_fusion_9d.json"},)
 
     def __init__(self) -> None:
         super().__init__()
@@ -42,7 +41,6 @@ class MainWindow(QMainWindow):
         self.example_loaded: bool = False
         self.streaming: bool = False
         self.device: Serial | None = None
-        self.examples: list[str] = ["Sensor Fusion 9D"]
         self.load_worker: LoadWorker | None = None
 
         self.resize(800, 600)

@@ -1,5 +1,3 @@
-from time import monotonic
-
 from PySide6.QtCore import QThread, Signal
 
 
@@ -15,7 +13,7 @@ class LoadWorker(QThread):
         self.configuration = configuration
 
     def run(self):
-        starttime = monotonic()
+        # starttime = monotonic()
         configuration = self.configuration
         for index, item in enumerate(configuration):
             if "comment" in item:
