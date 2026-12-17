@@ -32,22 +32,24 @@ typedef struct cmd {
   const char *name;
   const char *usage;
   const char *help;
-  void (*handler)(const char *);
+  void (*handler)(void *);
 } cmd_t;
 
-static void cmd_help(void);
-static void cmd_write(const char *);
-static void cmd_start(void);
-static void cmd_stop(void);
-static void handle_command(void);
+static void cmd_help(void *);
+static void cmd_write(void *);
+static void cmd_delay(void *);
+static void cmd_start(void *);
+static void cmd_stop(void *);
+static void handle_command(void *);
 
 // clang-format off
 /* @formatter:off */
 static const cmd_t commands[] = {
-    { "HELP",  "",                 "Print this message",            cmd_help  },
-    { "WRITE", "<reg> <value>",    "Write one register",            cmd_write },
-    { "START", "",                 "Start streaming",               cmd_start },
-    { "STOP",  "",                 "Stop streaming",                cmd_stop  },
+    { "HELP",  "",                  "Print this message",         cmd_help  },
+    { "WRITE", "<reg> <value>",     "Write one register",         cmd_write },
+    { "DELAY", "<ms>",              "Delay  milliseconds",        cmd_delay },
+    { "START", "",                  "Start streaming",            cmd_start },
+    { "STOP",  "",                  "Stop streaming",             cmd_stop  },
 };
 // clang-format on
 /* @formatter:on */
@@ -68,7 +70,7 @@ AppError_t app_init(UART_HandleTypeDef *huart, I2C_HandleTypeDef *hi2c) {
   printf("/********************************************************\r\n");
   printf(" * Welcome\r\n");
   printf(" ********************************************************/\r\n");
-  cmd_help();
+  cmd_help("");
 
   app_state = APP_STATE_IDLE;
   return APP_ERROR_NONE;
@@ -87,7 +89,7 @@ void app_run(void) {
       app_state = APP_STATE_COMMAND;
       break;
     case APP_STATE_COMMAND:
-      handle_command();
+      handle_command((void *)buf);
       app_state = APP_STATE_IDLE;
       break;
     case APP_STATE_STREAM:
@@ -98,7 +100,8 @@ void app_run(void) {
   }
 }
 
-void handle_command(void) {
+void handle_command(void *args) {
+  uint8_t *buf = (uint8_t *)args;
   int len = 0;
   do {
     len += serial_read(buf + len, sizeof(buf) - len);
@@ -117,13 +120,12 @@ void handle_command(void) {
   if (strcmp(command, "READY") == 0) {
     // handle READY command
     printf("OK\r\n");
+  } else if (strcmp(command, "PING") == 0) {
+    // handle WRITE command
+    printf("PONG\r\n");
   } else if (strcmp(command, "HELP") == 0) {
     // handle HELP command
-    printf("AVAILABLE COMMANDS:\r\n");
-    printf("HELP                    Print this message\r\n");
-    printf(
-        "WRITE <address> <value>  Load a value into the register address\r\n");
-    printf("START                   Start streaming\r\n");
+    cmd_help("");
     printf("STOP                    Stop streaming\r\n");
   } else {
     // handle unknown command
@@ -131,15 +133,12 @@ void handle_command(void) {
   }
 }
 
-void cmd_help(void) {
+void cmd_help(void *args) {
   printf("AVAILABLE COMMANDS:\r\n");
   for (size_t i = 0; i < sizeof commands / sizeof commands[0]; i++)
     printf("%-6s %-16s %s\r\n", commands[i].name, commands[i].usage,
            commands[i].help);
 }
-
-void cmd_start(void) {}
-void cmd_stop(void) {}
 
 int parse_long(const char *str, long *value) {
   if (!str || !value) {
@@ -153,25 +152,26 @@ int parse_long(const char *str, long *value) {
   return 0;
 }
 
-void cmd_write(const char *args) {
-  if (!args) {
+void cmd_write(void *args) {
+  char *args_str = (char *)args;
+  if (!args_str) {
     printf("ERROR: Missing arguments\r\n");
     return;
   }
-  char *address_str = strtok((char *)args, " \t\r\n");
+  char *address_str = strtok(args_str, " \t\r\n");
   char *value_str = strtok(NULL, " \t\r\n");
   if (!address_str || !value_str) {
-    printf("ERROR: Invalid arguments: %s\r\n", args);
+    printf("ERROR: Invalid arguments: %s\r\n", args_str);
     return;
   }
 
   long laddress, lvalue;
   if (parse_long(address_str, &laddress) || parse_long(value_str, &lvalue)) {
-    printf("ERROR: Invalid numbers: %s\r\n", args);
+    printf("ERROR: Invalid numbers: %s\r\n", args_str);
     return;
   }
 
-  //printf("Writing value %ld to address %ld\r\n", lvalue, laddress);
+  // printf("Writing value %ld to address %ld\r\n", lvalue, laddress);
   printf("OK\r\n");
   return;
 
@@ -182,3 +182,22 @@ void cmd_write(const char *args) {
     printf("OK\r\n");
   }
 }
+
+void cmd_delay(void *args) {
+  char * delay_str = strtok((char *)args, " \t\r\n");
+  if (!delay_str) {
+    printf("ERROR: Missing delay argument\r\n");
+    return;
+  }
+  long ldelay;
+  if (parse_long(delay_str, &ldelay)) {
+    printf("ERROR: Invalid delay: %s\r\n", delay_str);
+    return;
+  }
+  HAL_Delay(ldelay);
+
+  printf("OK\r\n");
+}
+
+void cmd_start(void *args) { (void)args; }
+void cmd_stop(void *args) { (void)args; }
