@@ -82,6 +82,7 @@ class MainWindow(QMainWindow):
                 self.port_dropdown.addItem(str(port), port.device)
         if self.port_dropdown.count() > 0:
             self.port_dropdown.setCurrentIndex(0)
+        self.set_status(f"Found {self.port_dropdown.count()} device(s)")
         self.update_ui()
 
     def connect_device(self) -> None:
