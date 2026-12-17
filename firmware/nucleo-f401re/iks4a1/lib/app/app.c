@@ -184,7 +184,7 @@ void cmd_write(void *args) {
 }
 
 void cmd_delay(void *args) {
-  char * delay_str = strtok((char *)args, " \t\r\n");
+  char *delay_str = strtok((char *)args, " \t\r\n");
   if (!delay_str) {
     printf("ERROR: Missing delay argument\r\n");
     return;
