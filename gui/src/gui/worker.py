@@ -34,9 +34,11 @@ class LoadWorker(QThread):
                 # print(f": {response} \r\n")
                 if response != b"OK\r\n":
                     self.load_status.emit(
-                        f"Command failed: {command!r} -> {response!r}"
+                        f"Command failed: {command.encode()} -> {response.encode()}"
                     )
-                    raise RuntimeError(f"Command failed: {command!r} -> {response!r}")
+                    raise RuntimeError(
+                        f"Command failed: {command.encode()} -> {response.encode()}"
+                    )
 
             self.load_progress.emit(index)
             # if(monotonic() - starttime > 1):
