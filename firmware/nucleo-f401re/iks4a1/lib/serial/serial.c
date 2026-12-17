@@ -57,11 +57,14 @@ size_t serial_write(const uint8_t *buf, size_t len) {
   while (tx_busy) {
     __WFI();
   }
+  tx_busy = 1;
 
   memcpy(serial_tx_buf, buf, len);
 
-  HAL_UART_Transmit_DMA(serial_uart_handle, serial_tx_buf, len);
-  tx_busy = 1;
+  if (HAL_UART_Transmit_DMA(serial_uart_handle, serial_tx_buf, len) != HAL_OK) {
+    tx_busy = 0;
+    return 0;
+  }
 
   return len;
 }
@@ -109,7 +112,19 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
     return;
   }
 
-  size_t dma_pos = Size;
   // Safety: buffer overflow possible
-  serial_rx_ring_buf.tail = dma_pos;
+  serial_rx_ring_buf.tail = Size % serial_rx_ring_buf.size;
+}
+
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart) {
+  if (huart != serial_uart_handle) {
+    return;
+  }
+
+  // restart
+
+  serial_rx_ring_buf.head = 0;
+  serial_rx_ring_buf.tail = 0;
+  HAL_UARTEx_ReceiveToIdle_DMA(serial_uart_handle, serial_rx_ring_buf.buffer,
+                               serial_rx_ring_buf.size);
 }

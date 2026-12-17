@@ -1,0 +1,36 @@
+from PySide6.QtCore import QThread, Signal
+
+
+class LoadWorker(QThread):
+    load_finished = Signal()
+    load_status = Signal(str)
+    load_progress = Signal(int)
+
+    def __init__(self, device, send_command, configuration,  parent=None):
+        super().__init__(parent)
+        self.device = device
+        self.send_command = send_command
+        self.configuration = configuration
+
+    def run(self):
+        device = self.device
+        configuration = self.configuration
+        for index, item in enumerate(configuration):
+            if "comment" in item:
+                self.load_status.emit(f"Comment: {item['comment']}")
+            elif "type" in item:
+                match item["type"]:
+                    case "write":
+                        command = f"WRITE {item['address']} {item['data']}"
+                    case "delay":
+                        command = f"DELAY {item['data']}"
+                    case _:
+                        raise ValueError(f"Unknown op: {item['type']}")
+                command += "\r\n"
+                # print(command)
+                response = self.send_command(command.encode())
+                # print(f": {response} \r\n")
+                assert response == b"OK\r\n"
+            self.load_progress.emit(index)
+        self.load_finished.emit()
+        self.load_status.emit("Load finished")

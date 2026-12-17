@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QProgressBar,
     QPushButton,
     QStyle,
     QToolButton,
@@ -20,8 +21,14 @@ from PySide6.QtWidgets import (
 from serial import Serial
 
 import gui
+from gui.worker import LoadWorker
 
 DEBUG = True
+
+
+def dprint(message: str) -> None:
+    if DEBUG:
+        print(message)
 
 
 class MainWindow(QMainWindow):
@@ -35,6 +42,7 @@ class MainWindow(QMainWindow):
         self.streaming: bool = False
         self.device: Serial | None = None
         self.examples: list[str] = ["Sensor Fusion 9D"]
+        self.load_worker: LoadWorker | None = None
 
         self.resize(800, 600)
         self.setWindowTitle("PYSensStudio")
@@ -93,9 +101,14 @@ class MainWindow(QMainWindow):
         central.setLayout(page)
         self.setCentralWidget(central)
 
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setVisible(False)
+        self.statusBar().addPermanentWidget(self.progress_bar)
+
         self.scan_ports()
         self.scan_examples()
         self.set_status("Ready")
+        print("Ready")
 
     def closeEvent(self, event) -> None:
         self.disconnect_device()
@@ -119,10 +132,13 @@ class MainWindow(QMainWindow):
                     name = example.get("description") or path.name
                 self.examples_dropdown.addItem(name, path)
             except (json.JSONDecodeError, KeyError) as e:
+                self.set_status(f"Skipping {path.name}: {e}")
                 print(f"Skipping {path.name}: {e}")
+
         if self.examples_dropdown.count() > 0:
             self.examples_dropdown.setCurrentIndex(0)
         self.set_status(f"Found {self.examples_dropdown.count()} example(s)")
+        print(f"Found {self.examples_dropdown.count()} example(s)")
 
     def scan_ports(self) -> None:
         self.ports_dropdown.clear()
@@ -132,6 +148,7 @@ class MainWindow(QMainWindow):
         if self.ports_dropdown.count() > 0:
             self.ports_dropdown.setCurrentIndex(0)
         self.set_status(f"Found {self.ports_dropdown.count()} device(s)")
+        print(f"Found {self.ports_dropdown.count()} device(s)")
         self.update_ui()
 
     def send_command(self, command: bytes) -> bytes:
@@ -145,27 +162,30 @@ class MainWindow(QMainWindow):
         baudrate = int(self.baudrates_dropdown.currentText())
         try:
             self.device = Serial(port, baudrate)
-            self.device.write(b"READY\r\n")
-
             while True:
-                response = self.device.readline()
+                response = self.send_command(b"READY\r\n")
+                self.set_status(f"READY: {response}")
                 print(f"READY: {response}")
                 if response == b"OK\r\n":
                     break
             assert self.send_command(b"PING\r\n") == b"PONG\r\n"
         except Exception as e:
             self.set_status(f"Failed: {e}")
+            print(f"Failed: {e}")
+
             if self.device is not None:
                 self.device.close()
             self.device = None
             return
         self.set_status("Connected")
+        print("Connected")
 
     def disconnect_device(self) -> None:
         if self.device is not None:
             self.device.close()
             self.device = None
             self.set_status("Disconnected")
+            print("Disconnected")
 
     def toggle_connection(self) -> None:
         if not self.connected:
@@ -174,31 +194,48 @@ class MainWindow(QMainWindow):
             self.disconnect_device()
         self.update_ui()
 
+    @property
+    def busy(self) -> bool:
+        return self.load_worker is not None
+
+    def on_load_progress(self, done) -> None:
+        self.progress_bar.setValue(done)
+
+    def on_load_status(self, status: str) -> None:
+        self.set_status(status,0)
+
+    def on_load_finished(self) -> None:
+        self.progress_bar.setVisible(False)
+        self.load_worker = None
+        self.set_status("Load finished")
+        self.update_ui()
+
     def load_example(self) -> None:
         path = self.examples_dropdown.currentData()
-        if path is None:
+        if path is None or self.busy:
             return
+
         try:
             with path.open(encoding="utf-8") as f:
                 data = json.load(f)
                 sensor = data["sensors"][0]
                 assert "LSM6DSO16IS" in sensor["name"]
                 configuration: list[dict] = sensor["configuration"]
-                for item in configuration:
-                    if "comment" in item:
-                        print(f"Comment: {item['comment']}")
-                    elif "type" in item:
-                        match item["type"]:
-                            case "write":
-                                print(f"WRITE {item['address']} {item['data']}")
-                            case "delay":
-                                print(f"DELAY {item['data']}")
-                            case _:
-                                raise ValueError(f"Unknown op: {item['type']}")
-                self.example_loaded = True
-                self.set_status("Example loaded")
+                self.load_worker = LoadWorker(
+                    self.device, self.send_command, configuration, self
+                )
+                self.load_worker.load_progress.connect(self.on_load_progress)
+                self.load_worker.load_status.connect(self.on_load_status)
+                self.load_worker.load_finished.connect(self.on_load_finished)
+                self.progress_bar.setMaximum(len(configuration))
+                self.progress_bar.setValue(0)
+                self.progress_bar.setVisible(True)
+                self.set_status("Loading ...")
+                self.load_worker.start()
+
         except (json.JSONDecodeError, KeyError) as e:
             self.set_status(f"Failed to load example: {e}")
+            print(f"Failed to load example: {e}")
             self.example_loaded = False
         self.update_ui()
 
