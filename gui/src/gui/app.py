@@ -34,7 +34,7 @@ class MainWindow(QMainWindow):
 
         # top: connection
         self.port_dropdown = QComboBox()
-        self.port_dropdown.setPlaceholderText("No device Detected")
+        self.port_dropdown.setPlaceholderText("No device detected")
         self.baudrate_dropdown = QComboBox()
         self.baudrate_dropdown.addItems([str(b) for b in self.BAUDRATES])
         self.rescan_button = QPushButton("Rescan")
