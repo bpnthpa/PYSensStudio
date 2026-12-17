@@ -9,6 +9,7 @@
 #include "sensor/sensor.h"
 #include "serial/serial.h"
 #include "stm32f4xx_hal_uart.h"
+#include <stdlib.h>
 #include <string.h>
 
 typedef enum AppState {
@@ -26,17 +27,16 @@ static uint8_t rx_buf[256];
 static uint8_t tx_buf[256];
 
 static uint8_t buf[256];
-static int pos = 0;
 
 typedef struct cmd {
   const char *name;
   const char *usage;
   const char *help;
-  void (*handler)(void);
+  void (*handler)(const char *);
 } cmd_t;
 
 static void cmd_help(void);
-static void cmd_write(void);
+static void cmd_write(const char *);
 static void cmd_start(void);
 static void cmd_stop(void);
 static void handle_command(void);
@@ -99,13 +99,21 @@ void app_run(void) {
 }
 
 void handle_command(void) {
-
+  int len = 0;
   do {
-    pos += serial_read(buf + pos, sizeof(buf) - pos);
-  } while (buf[pos - 1] != '\n');
-  buf[pos] = '\0';
+    len += serial_read(buf + len, sizeof(buf) - len);
+  } while (buf[len - 1] != '\n');
+  buf[len] = '\0';
 
   char *command = strtok((char *)buf, " \t\r\n");
+  for (size_t i = 0; i < sizeof commands / sizeof commands[0]; i++) {
+    if (strcmp(command, commands[i].name) == 0) {
+      if (commands[i].handler) {
+        commands[i].handler(strtok(NULL, ""));
+        return;
+      }
+    }
+  }
   if (strcmp(command, "READY") == 0) {
     // handle READY command
     printf("OK\r\n");
@@ -121,7 +129,6 @@ void handle_command(void) {
     // handle unknown command
     printf("UNKNOWN: %s\r\n", command);
   }
-  pos = 0; // reset position after handling complete line
 }
 
 void cmd_help(void) {
@@ -133,4 +140,44 @@ void cmd_help(void) {
 
 void cmd_start(void) {}
 void cmd_stop(void) {}
-void cmd_write(void) {}
+
+int parse_long(const char *str, long *value) {
+  if (!str || !value) {
+    return -1;
+  }
+  char *endptr;
+  *value = strtol(str, &endptr, 0);
+  if (endptr == str || *endptr != '\0') {
+    return -1;
+  }
+  return 0;
+}
+
+void cmd_write(const char *args) {
+  if (!args) {
+    printf("ERROR: Missing arguments\r\n");
+    return;
+  }
+  char *address_str = strtok((char *)args, " \t\r\n");
+  char *value_str = strtok(NULL, " \t\r\n");
+  if (!address_str || !value_str) {
+    printf("ERROR: Invalid arguments: %s\r\n", args);
+    return;
+  }
+
+  long laddress, lvalue;
+  if (parse_long(address_str, &laddress) || parse_long(value_str, &lvalue)) {
+    printf("ERROR: Invalid numbers: %s\r\n", args);
+    return;
+  }
+
+  printf("Writing value %ld to address %ld\r\n", lvalue, laddress);
+  return;
+
+  if (sensor_write_register((uint8_t)laddress, (uint8_t)lvalue) !=
+      SENSOR_ERROR_NONE) {
+    printf("ERROR: Failed to write to sensor\r\n");
+  } else {
+    printf("OK\r\n");
+  }
+}
