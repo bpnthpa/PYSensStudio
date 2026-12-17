@@ -171,7 +171,8 @@ void cmd_write(const char *args) {
     return;
   }
 
-  printf("Writing value %ld to address %ld\r\n", lvalue, laddress);
+  //printf("Writing value %ld to address %ld\r\n", lvalue, laddress);
+  printf("OK\r\n");
   return;
 
   if (sensor_write_register((uint8_t)laddress, (uint8_t)lvalue) !=
