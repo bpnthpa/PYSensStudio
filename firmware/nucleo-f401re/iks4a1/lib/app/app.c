@@ -15,8 +15,7 @@
 typedef enum AppState {
   APP_STATE_INIT,
   APP_STATE_IDLE,
-  APP_STATE_COMMAND,
-  APP_STATE_STREAM,
+  APP_STATE_STREAMING,
 } AppState_t;
 
 static AppState_t app_state = APP_STATE_INIT;
@@ -40,6 +39,8 @@ static void cmd_write(void *);
 static void cmd_delay(void *);
 static void cmd_start(void *);
 static void cmd_stop(void *);
+static void cmd_ready(void *);
+static void cmd_ping(void *);
 
 static void handle_command(void);
 
@@ -47,6 +48,8 @@ static void handle_command(void);
 /* @formatter:off */
 static const cmd_t commands[] = {
     { "HELP",  "",                  "Print this message",         cmd_help  },
+    { "READY", "",                  "Check if ready",             cmd_ready },
+    { "PING", "",                   "Ping the device",            cmd_ping  },
     { "WRITE", "<reg> <value>",     "Write one register",         cmd_write },
     { "DELAY", "<ms>",              "Delay  milliseconds",        cmd_delay },
     { "START", "",                  "Start streaming",            cmd_start },
@@ -89,7 +92,12 @@ void app_run(void) {
       }
       handle_command();
       break;
-    case APP_STATE_STREAM:
+    case APP_STATE_STREAMING:
+      if (!serial_read_ready()) {
+        printf("DATA\r\n");
+      } else {
+        handle_command();
+      }
       break;
     default:
       break;
@@ -98,7 +106,6 @@ void app_run(void) {
 }
 
 void handle_command(void) {
-  app_state = APP_STATE_IDLE;
   int len = 0;
   do {
     len += serial_read(buf + len, sizeof(buf) - len);
@@ -114,29 +121,13 @@ void handle_command(void) {
       }
     }
   }
-  if (strcmp(command, "READY") == 0) {
-    // handle READY command
-    printf("OK\r\n");
-  } else if (strcmp(command, "PING") == 0) {
-    // handle WRITE command
-    printf("PONG\r\n");
-  } else if (strcmp(command, "HELP") == 0) {
-    // handle HELP command
-    cmd_help("");
-    printf("STOP                    Stop streaming\r\n");
-  }
-  else if (strcmp(command, "WRITE") == 0) {
-    //
-  }
-  else if (strcmp(command, "DELAY") == 0) {
-    cmd_delay(strtok(NULL, ""));
-  }
-  el
-  else {
-    // handle unknown command
-    printf("UNKNOWN: %s\r\n", command);
-  }
+  // handle unknown command
+  printf("UNKNOWN: %s\r\n", command);
 }
+
+void cmd_ready(void *args) { printf("OK\r\n"); }
+
+void cmd_ping(void *args) { printf("PONG\r\n"); }
 
 void cmd_help(void *args) {
   printf("AVAILABLE COMMANDS:\r\n");
@@ -204,5 +195,12 @@ void cmd_delay(void *args) {
   printf("OK\r\n");
 }
 
-void cmd_start(void *args) { (void)args; }
-void cmd_stop(void *args) { (void)args; }
+void cmd_start(void *args) {
+  (void)args;
+  app_state = APP_STATE_STREAMING;
+}
+void cmd_stop(void *args) {
+  (void)args;
+  app_state = APP_STATE_IDLE;
+  printf("OK\r\n");
+}
