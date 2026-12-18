@@ -42,7 +42,9 @@ static void cmd_stop(void *);
 static void cmd_ready(void *);
 static void cmd_ping(void *);
 
+
 static void handle_command(void);
+static void send_data(void);
 
 // clang-format off
 /* @formatter:off */
@@ -94,7 +96,7 @@ void app_run(void) {
       break;
     case APP_STATE_STREAMING:
       if (!serial_read_ready()) {
-        printf("DATA\r\n");
+        send_data();
       } else {
         handle_command();
       }
@@ -197,10 +199,13 @@ void cmd_delay(void *args) {
 
 void cmd_start(void *args) {
   (void)args;
+  printf("OK\r\n");
   app_state = APP_STATE_STREAMING;
 }
 void cmd_stop(void *args) {
   (void)args;
-  app_state = APP_STATE_IDLE;
   printf("OK\r\n");
+  app_state = APP_STATE_IDLE;
 }
+
+void send_data(void) { printf("DATA\r\n"); }

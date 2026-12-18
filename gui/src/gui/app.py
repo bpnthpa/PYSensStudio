@@ -39,6 +39,13 @@ class MainWindow(QMainWindow):
     BAUDRATES = (115200,)
     EXAMPLES_DIR = files(gui) / "examples"
 
+    MAG_ACCURACY_LABELS = (
+        {"label": "Uncalibrated", "color": "#e74c3c"},
+        {"label": "Poor", "color": "#e67e22"},
+        {"label": "Good", "color": "#f1c40f"},
+        {"label": "Best", "color": "#2ecc40"},
+    )
+
     def __init__(self) -> None:
         super().__init__()
 
@@ -47,6 +54,7 @@ class MainWindow(QMainWindow):
         self.load_worker: LoadWorker | None = None
         self.stream_worker: StreamWorker | None = None
 
+        self.mag_accuracy = 0
         self.resize(800, 600)
         self.setWindowTitle("PYSensStudio")
 
@@ -106,7 +114,7 @@ class MainWindow(QMainWindow):
             )
             return gl.MeshData(vertexes=verts, faces=faces)
 
-        middle = QHBoxLayout()
+        middle = QVBoxLayout()
         self.view3D = gl.GLViewWidget()
         # self.board = gl.GLBoxItem()
         m = 4.0
@@ -149,12 +157,25 @@ class MainWindow(QMainWindow):
                 first_plot = plot
             else:
                 plot.setXLink(first_plot)
-            self.graphs[name] = [plot.plot(pen=c) for c in "rgb"]
+            self.graphs[name] = [plot.plot(pen=c) for c in "byg"]
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.addWidget(self.view3D)
         splitter.addWidget(self.plots)
-        middle.addWidget(splitter)
+
+        self.mag_dot = QLabel()
+        self.mag_dot.setFixedSize(10, 10)
+        self.mag_text = QLabel()
+
+        mag_row = QHBoxLayout()
+        mag_row.setSpacing(6)
+        mag_row.addWidget(QLabel("Mag:"))
+        mag_row.addWidget(self.mag_dot)
+        mag_row.addWidget(self.mag_text)
+        mag_row.addStretch()
+        middle.addLayout(mag_row)
+
+        middle.addWidget(splitter, 1)
 
         bottom = QHBoxLayout()
         self.examples_dropdown = QComboBox()
@@ -347,27 +368,25 @@ class MainWindow(QMainWindow):
         self.stream_worker = StreamWorker(self.device, self.send_command, self)
         self.stream_worker.stream_status.connect(self.on_stream_status)
         self.stream_worker.stream_data.connect(self.on_stream_data)
-        self.stream_worker.stream_finished.connect(self.on_stream_finished)
+        self.stream_worker.stream_stopped.connect(self.on_stream_stopped)
         self.stream_worker.start()
 
     def on_stream_status(self, status: str) -> None:
         self.set_status(status, 0)
 
-    def on_stream_data(self, data: dict) -> None:
+    def on_stream_data(self, data: bytes) -> None:
         print(f"Received stream data: {data}")
 
-    def on_stream_finished(self) -> None:
+    def on_stream_stopped(self) -> None:
         self.stream_worker.deleteLater()
         self.stream_worker = None
-        self.set_status("Streaming finished")
+        self.set_status("Streaming stopped")
+        print("Streaming stopped")
         self.update_ui()
 
     def stop_streaming(self) -> None:
         if self.stream_worker is not None:
             self.stream_worker.requestInterruption()
-            self.stream_worker.wait()
-            self.stream_worker.deleteLater()
-            self.stream_worker = None
 
     def toggle_streaming(self) -> None:
         if not self.streaming:
@@ -376,7 +395,15 @@ class MainWindow(QMainWindow):
             self.stop_streaming()
         self.update_ui()
 
+    def update_mag_accuracy(self) -> None:
+        info = self.MAG_ACCURACY_LABELS[self.mag_accuracy]
+        self.mag_dot.setStyleSheet(f"background: {info['color']}; border-radius: 5px;")
+        self.mag_text.setText(
+            info["label"].capitalize()
+        )  # "Uncalibrated", not all caps
+
     def update_ui(self) -> None:
+
         self.connect_button.setEnabled(
             self.connected or self.ports_dropdown.currentData() is not None
             # and not self.busy
@@ -388,6 +415,7 @@ class MainWindow(QMainWindow):
         self.load_example_button.setEnabled(self.connected and not self.busy)
         self.start_streaming_button.setEnabled(self.connected and not self.loading)
         self.start_streaming_button.setText("Start" if not self.streaming else "Stop")
+        self.update_mag_accuracy()
 
 
 def main() -> None:

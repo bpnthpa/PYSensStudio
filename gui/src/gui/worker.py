@@ -53,7 +53,7 @@ class LoadWorker(QThread):
 
 
 class StreamWorker(QThread):
-    stream_finished = Signal()
+    stream_stopped = Signal()
     stream_status = Signal(str)
     stream_data = Signal(bytes)
 
@@ -76,4 +76,4 @@ class StreamWorker(QThread):
             self.stream_status.emit(f"Streaming error: {e}")
             print(f"Streaming error: {e}")
         finally:
-            self.stream_finished.emit()
+            self.stream_stopped.emit()
