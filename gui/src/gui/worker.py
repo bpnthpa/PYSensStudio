@@ -2,7 +2,7 @@ from PySide6.QtCore import QThread, Signal
 
 
 class LoadWorker(QThread):
-    load_finished = Signal()
+    load_finished = Signal(bool)
     load_status = Signal(str)
     load_progress = Signal(int)
 
@@ -46,10 +46,10 @@ class LoadWorker(QThread):
                 #    self.load_progress.emit(index)
                 #    starttime = monotonic()
             self.load_status.emit("Load finished")
+            self.load_finished.emit(True)
         except Exception as e:
             self.load_status.emit(f"Load error: {e}")
-        finally:
-            self.load_finished.emit()
+            self.load_finished.emit(False)
 
 
 class StreamWorker(QThread):

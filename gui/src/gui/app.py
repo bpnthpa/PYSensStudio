@@ -293,10 +293,18 @@ class MainWindow(QMainWindow):
     def on_load_status(self, status: str) -> None:
         self.set_status(status, 0)
 
-    def on_load_finished(self) -> None:
+    def on_load_finished(self, success: bool) -> None:
         self.progress_bar.setVisible(False)
         self.load_worker.deleteLater()
         self.load_worker = None
+        if success:
+            self.set_status("Load finished")
+            self.example_loaded = True
+            self.set_status("Loaded successfully")
+        else:
+            self.set_status("Load failed")
+            self.example_loaded = False
+            self.set_status("Load failed")
         self.update_ui()
 
     def load_example(self) -> None:
@@ -322,7 +330,7 @@ class MainWindow(QMainWindow):
                 self.set_status("Loading ...")
                 self.load_worker.start()
 
-        except (json.JSONDecodeError, KeyError) as e:
+        except Exception as e:
             self.set_status(f"Failed to load example: {e}")
             print(f"Failed to load example: {e}")
             self.example_loaded = False
@@ -371,13 +379,14 @@ class MainWindow(QMainWindow):
     def update_ui(self) -> None:
         self.connect_button.setEnabled(
             self.connected or self.ports_dropdown.currentData() is not None
+            # and not self.busy
         )
         self.connect_button.setText("Disconnect" if self.connected else "Connect")
         self.ports_dropdown.setEnabled(not self.connected)
         self.baudrates_dropdown.setEnabled(not self.connected)
         self.rescan_ports_button.setEnabled(not self.connected)
-        self.load_example_button.setEnabled(self.connected)
-        self.start_streaming_button.setEnabled(self.connected and not self.streaming)
+        self.load_example_button.setEnabled(self.connected and not self.busy)
+        self.start_streaming_button.setEnabled(self.connected and not self.busy)
         self.start_streaming_button.setText("Start" if not self.streaming else "Stop")
 
 
