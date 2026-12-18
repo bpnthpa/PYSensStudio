@@ -70,8 +70,12 @@ class StreamWorker(QThread):
                 if not data.endswith(b"\r\n"):
                     continue
                 self.stream_data.emit(data)
-            while self.send_command(b"STOP\r\n") != b"OK\r\n":
-                pass
+            response = self.send_command(b"STOP\r\n")
+            while True:
+                if response == b"OK\r\n":
+                    break
+                print(f"Discard {response}")
+                response = self.device.readline()
         except Exception as e:
             self.stream_status.emit(f"Streaming error: {e}")
             print(f"Streaming error: {e}")

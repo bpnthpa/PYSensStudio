@@ -438,7 +438,6 @@ class MainWindow(QMainWindow):
                 graph.setData(queue)
 
     def on_stream_stopped(self) -> None:
-        self.redraw_timer.stop()
         self.stream_worker.deleteLater()
         self.stream_worker = None
         self.set_status("Streaming stopped")
@@ -446,6 +445,7 @@ class MainWindow(QMainWindow):
         self.update_ui()
 
     def stop_streaming(self) -> None:
+        self.redraw_timer.stop()
         if self.stream_worker is not None:
             self.stream_worker.requestInterruption()
 
