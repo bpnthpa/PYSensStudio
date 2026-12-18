@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 from serial import Serial
 
 import gui
-from gui.worker import LoadWorker
+from gui.worker import LoadWorker, StreamWorker
 
 DEBUG = True
 
@@ -43,9 +43,9 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.example_loaded: bool = False
-        self.streaming: bool = False
         self.device: Serial | None = None
         self.load_worker: LoadWorker | None = None
+        self.stream_worker: StreamWorker | None = None
 
         self.resize(800, 600)
         self.setWindowTitle("PYSensStudio")
@@ -281,7 +281,11 @@ class MainWindow(QMainWindow):
 
     @property
     def busy(self) -> bool:
-        return self.load_worker is not None or self.stream_worker is not None
+        return self.loading or self.streaming
+
+    @property
+    def loading(self) -> bool:
+        return self.load_worker is not None
 
     def on_load_progress(self, done) -> None:
         self.progress_bar.setValue(done)
@@ -293,7 +297,6 @@ class MainWindow(QMainWindow):
         self.progress_bar.setVisible(False)
         self.load_worker.deleteLater()
         self.load_worker = None
-        self.set_status("Load finished")
         self.update_ui()
 
     def load_example(self) -> None:
@@ -325,8 +328,25 @@ class MainWindow(QMainWindow):
             self.example_loaded = False
         self.update_ui()
 
+    @property
+    def streaming(self) -> bool:
+        return self.stream_worker is not None
+
     def start_streaming(self) -> None:
-        pass
+        if self.busy:
+            return
+
+        self.stream_worker = StreamWorker(self.device, self.send_command, self)
+        self.stream_worker.stream_status.connect(self.on_stream_status)
+        self.stream_worker.stream_data.connect(self.on_stream_data)
+        self.stream_worker.stream_finished.connect(self.on_stream_finished)
+        self.stream_worker.start()
+
+    def on_stream_status(self, status: str) -> None:
+        self.set_status(status, 0)
+
+    def on_stream_data(self, data: dict) -> None:
+        print(f"Received stream data: {data}")
 
     def on_stream_finished(self) -> None:
         self.stream_worker.deleteLater()
@@ -335,7 +355,11 @@ class MainWindow(QMainWindow):
         self.update_ui()
 
     def stop_streaming(self) -> None:
-        pass
+        if self.stream_worker is not None:
+            self.stream_worker.requestInterruption()
+            self.stream_worker.wait()
+            self.stream_worker.deleteLater()
+            self.stream_worker = None
 
     def toggle_streaming(self) -> None:
         if not self.streaming:
@@ -353,7 +377,8 @@ class MainWindow(QMainWindow):
         self.baudrates_dropdown.setEnabled(not self.connected)
         self.rescan_ports_button.setEnabled(not self.connected)
         self.load_example_button.setEnabled(self.connected)
-        self.start_streaming_button.setEnabled(self.connected)
+        self.start_streaming_button.setEnabled(self.connected and not self.streaming)
+        self.start_streaming_button.setText("Start" if not self.streaming else "Stop")
 
 
 def main() -> None:

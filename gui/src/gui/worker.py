@@ -14,36 +14,42 @@ class LoadWorker(QThread):
 
     def run(self):
         # starttime = monotonic()
-        configuration = self.configuration
-        for index, item in enumerate(configuration):
-            if "comment" in item:
-                self.load_status.emit(f"Comment: {item['comment']}")
-            elif "type" in item:
-                match item["type"]:
-                    case "write":
-                        command = f"WRITE {item['address']} {item['data']}"
-                    case "delay":
-                        command = f"DELAY {item['data']}"
-                    case _:
-                        raise ValueError(f"Unknown op: {item['type']}")
-                command += "\r\n"
-                # print(command)
-                response = self.send_command(command.encode())
-                # print(f": {response} \r\n")
-                if response != b"OK\r\n":
-                    self.load_status.emit(
-                        f"Command failed: {command.encode()} -> {response.encode()}"
-                    )
-                    raise RuntimeError(
-                        f"Command failed: {command.encode()} -> {response.encode()}"
-                    )
+        self.load_status.emit("Load started")
+        self.load_progress.emit(0)
+        try:
+            configuration = self.configuration
+            for index, item in enumerate(configuration):
+                if "comment" in item:
+                    self.load_status.emit(f"Comment: {item['comment']}")
+                elif "type" in item:
+                    match item["type"]:
+                        case "write":
+                            command = f"WRITE {item['address']} {item['data']}"
+                        case "delay":
+                            command = f"DELAY {item['data']}"
+                        case _:
+                            raise ValueError(f"Unknown op: {item['type']}")
+                    command += "\r\n"
+                    # print(command)
+                    response = self.send_command(command.encode())
+                    # print(f": {response} \r\n")
+                    if response != b"OK\r\n":
+                        self.load_status.emit(
+                            f"Command failed: {command.encode()} -> {response.encode()}"
+                        )
+                        raise RuntimeError(
+                            f"Command failed: {command.encode()} -> {response.encode()}"
+                        )
 
-            self.load_progress.emit(index)
-            # if(monotonic() - starttime > 1):
-            #    self.load_progress.emit(index)
-            #    starttime = monotonic()
-        self.load_status.emit("Load finished")
-        self.load_finished.emit()
+                self.load_progress.emit(index)
+                # if(monotonic() - starttime > 1):
+                #    self.load_progress.emit(index)
+                #    starttime = monotonic()
+            self.load_status.emit("Load finished")
+        except Exception as e:
+            self.load_status.emit(f"Load error: {e}")
+        finally:
+            self.load_finished.emit()
 
 
 class StreamWorker(QThread):
@@ -58,9 +64,13 @@ class StreamWorker(QThread):
 
     def run(self):
         try:
-            while True:
+            assert self.send_command(b"START\r\n") == b"OK\r\n"
+            while not self.isInterruptionRequested():
                 data = self.device.readline()
                 self.stream_data.emit(data)
+            while self.send_command(b"STOP\r\n") != b"OK\r\n":
+                pass
+
         except Exception as e:
             self.stream_status.emit(f"Streaming error: {e}")
         finally:
