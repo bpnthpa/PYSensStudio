@@ -172,10 +172,8 @@ void cmd_write(void *args) {
   }
 
   // printf("Writing value %ld to address %ld\r\n", lvalue, laddress);
-  printf("OK\r\n");
-  return;
-
-  if (sensor_write_register((uint8_t)laddress, (uint8_t)lvalue) !=
+  
+  if (sensor_write(SENSOR_LSM6DSO16IS, (uint8_t)laddress, (uint8_t *)&lvalue, 1) !=
       SENSOR_ERROR_NONE) {
     printf("ERROR: Failed to write to sensor\r\n");
   } else {
@@ -205,7 +203,7 @@ void cmd_start(void *args) {
   HAL_NVIC_EnableIRQ(EXTI0_IRQn);
   if (HAL_GPIO_ReadPin(LSM6DSO16IS_INT1_GPIO_Port, LSM6DSO16IS_INT1_Pin) ==
       GPIO_PIN_SET) {
-    sample_ready = true; /* already high: data waiting */
+    data_ready = 1; /* already high: data waiting */
   }
   app_state = APP_STATE_STREAMING;
 }
