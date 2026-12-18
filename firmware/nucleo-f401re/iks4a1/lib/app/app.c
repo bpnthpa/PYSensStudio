@@ -10,6 +10,7 @@
 #include "sensor/sensor.h"
 #include "serial/serial.h"
 #include "stm32f4xx_hal_uart.h"
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -172,8 +173,8 @@ void cmd_write(void *args) {
   }
 
   // printf("Writing value %ld to address %ld\r\n", lvalue, laddress);
-  
-  if (sensor_write(SENSOR_LSM6DSO16IS, (uint8_t)laddress, (uint8_t *)&lvalue, 1) !=
+  uint8_t value = (uint8_t)lvalue;
+  if (sensor_write(SENSOR_LSM6DSO16IS, (uint8_t)laddress, &value, 1) !=
       SENSOR_ERROR_NONE) {
     printf("ERROR: Failed to write to sensor\r\n");
   } else {
@@ -214,7 +215,13 @@ void cmd_stop(void *args) {
   app_state = APP_STATE_IDLE;
 }
 
-void send_data(void) { printf("DATA\r\n"); }
+void send_data(void) {
+  sensor_write(SENSOR_LSM6DSO16IS, 0x01, (uint8_t[]){0x80}, 1);
+  sensor_read(SENSOR_LSM6DSO16IS, 0x10, buf, 17);
+  sensor_write(SENSOR_LSM6DSO16IS, 0x01, (uint8_t[]){0x80}, 1);
+  memcpy(buf + 17, "\r\n", 2);
+  serial_write(buf, 19);
+}
 
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
   if (app_state == APP_STATE_STREAMING) {

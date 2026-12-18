@@ -1,4 +1,5 @@
 import json
+import struct
 import sys
 from importlib.resources import files
 
@@ -8,6 +9,7 @@ import serial.tools.list_ports
 from pyqtgraph import GraphicsLayoutWidget
 from pyqtgraph import opengl as gl
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QMatrix4x4, QQuaternion
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -38,6 +40,8 @@ def dprint(message: str) -> None:
 class MainWindow(QMainWindow):
     BAUDRATES = (115200,)
     EXAMPLES_DIR = files(gui) / "examples"
+
+    PACKET_STRUCT = struct.Struct("<4fB")
 
     MAG_ACCURACY_LABELS = (
         {"label": "Uncalibrated", "color": "#e74c3c"},
@@ -115,26 +119,29 @@ class MainWindow(QMainWindow):
             return gl.MeshData(vertexes=verts, faces=faces)
 
         middle = QVBoxLayout()
-        self.view3D = gl.GLViewWidget()
+        self.view3d = gl.GLViewWidget()
         # self.board = gl.GLBoxItem()
         m = 4.0
-        self.board = gl.GLMeshItem(
+
+        view3d_axes = gl.GLAxisItem()
+        view3d_axes.setSize(m + 1, m + 1, m + 1)  # length of each axis
+
+        self.box = gl.GLMeshItem(
             meshdata=box_mesh(m, m, m),
             smooth=False,
             color=(1, 0, 0, 1),
             shader="shaded",
         )
-        axesView3D = gl.GLAxisItem()
-        axesView3D.setSize(m + 1, m + 1, m + 1)  # length of each axis
-        axesBox = gl.GLAxisItem()
-        axesBox.setSize(m + 0.5, m + 0.5, m + 0.5)  # length of each axis
+        self.box_axes = gl.GLAxisItem()
+        self.box_axes.setSize(m + 0.5, m + 0.5, m + 0.5)  # length of each axis
+
         grid = gl.GLGridItem()
         grid.setSize(10, 10)  # total width and depth
         grid.translate(0, 0, -m)  # move it below the board
 
-        self.view3D.addItem(axesView3D)
-        self.view3D.addItem(axesBox)
-        self.view3D.addItem(grid)
+        self.view3d.addItem(view3d_axes)
+        self.view3d.addItem(self.box_axes)
+        self.view3d.addItem(grid)
 
         ## self.board = gl.GLMeshItem(
         ##     meshdata=box_mesh(2.0, 1.2, 0.15),
@@ -142,7 +149,7 @@ class MainWindow(QMainWindow):
         ##     shader="shaded",
         ##     smooth=False,
         ## )
-        self.view3D.addItem(self.board)
+        self.view3d.addItem(self.box)
 
         self.plots = GraphicsLayoutWidget()
         self.graphs = {}
@@ -160,7 +167,7 @@ class MainWindow(QMainWindow):
             self.graphs[name] = [plot.plot(pen=c) for c in "byg"]
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.addWidget(self.view3D)
+        splitter.addWidget(self.view3d)
         splitter.addWidget(self.plots)
 
         self.mag_dot = QLabel()
@@ -376,6 +383,14 @@ class MainWindow(QMainWindow):
 
     def on_stream_data(self, data: bytes) -> None:
         print(f"Received stream data: {data}")
+        x, y, z, w, accuracy = self.PACKET_STRUCT.unpack(data[0:17])
+        quaternion = QQuaternion(w, x, y, z)
+        m = QMatrix4x4()
+        m.rotate(quaternion.normalized())
+        self.box.setTransform(m)
+        self.box_axes.setTransform(m)
+        self.mag_accuracy = accuracy
+        self.update_mag_accuracy()
 
     def on_stream_stopped(self) -> None:
         self.stream_worker.deleteLater()
