@@ -2,8 +2,11 @@ import json
 import sys
 from importlib.resources import files
 
+import numpy as np
 import serial
 import serial.tools.list_ports
+from pyqtgraph import GraphicsLayoutWidget
+from pyqtgraph import opengl as gl
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication,
@@ -13,6 +16,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QProgressBar,
     QPushButton,
+    QSplitter,
     QStyle,
     QToolButton,
     QVBoxLayout,
@@ -69,7 +73,88 @@ class MainWindow(QMainWindow):
         top.addWidget(self.baudrates_dropdown)
         top.addWidget(self.connect_button)
 
+        def box_mesh(l: float, b: float, h: float) -> gl.MeshData:
+
+            x, y, z = l / 2, b / 2, h / 2
+            verts = np.array(
+                [
+                    [-x, -y, -z],
+                    [x, -y, -z],
+                    [x, y, -z],
+                    [-x, y, -z],
+                    [-x, -y, z],
+                    [x, -y, z],
+                    [x, y, z],
+                    [-x, y, z],
+                ]
+            )
+            faces = np.array(
+                [
+                    [0, 1, 2],
+                    [0, 2, 3],
+                    [4, 6, 5],
+                    [4, 7, 6],  # bottom, top
+                    [0, 4, 5],
+                    [0, 5, 1],
+                    [1, 5, 6],
+                    [1, 6, 2],  # sides
+                    [2, 6, 7],
+                    [2, 7, 3],
+                    [3, 7, 4],
+                    [3, 4, 0],
+                ]
+            )
+            return gl.MeshData(vertexes=verts, faces=faces)
+
         middle = QHBoxLayout()
+        self.view3D = gl.GLViewWidget()
+        # self.board = gl.GLBoxItem()
+        m = 4.0
+        self.board = gl.GLMeshItem(
+            meshdata=box_mesh(m, m, m),
+            smooth=False,
+            color=(1, 0, 0, 1),
+            shader="shaded",
+        )
+        axesView3D = gl.GLAxisItem()
+        axesView3D.setSize(m + 1, m + 1, m + 1)  # length of each axis
+        axesBox = gl.GLAxisItem()
+        axesBox.setSize(m + 0.5, m + 0.5, m + 0.5)  # length of each axis
+        grid = gl.GLGridItem()
+        grid.setSize(10, 10)  # total width and depth
+        grid.translate(0, 0, -m)  # move it below the board
+
+        self.view3D.addItem(axesView3D)
+        self.view3D.addItem(axesBox)
+        self.view3D.addItem(grid)
+
+        ## self.board = gl.GLMeshItem(
+        ##     meshdata=box_mesh(2.0, 1.2, 0.15),
+        ##     color=(0.2, 0.6, 1.0, 1.0),
+        ##     shader="shaded",
+        ##     smooth=False,
+        ## )
+        self.view3D.addItem(self.board)
+
+        self.plots = GraphicsLayoutWidget()
+        self.graphs = {}
+        first_plot = None
+        for row, (name, title) in enumerate(
+            [("acc", "Acc [g]"), ("gyro", "Gyro [dps]"), ("mag", "Mag [gauss]")]
+        ):
+            plot = self.plots.addPlot(row=row, col=0, title=title)
+            self.graphs[name] = plot
+            plot.showGrid(x=True, y=True)
+            if first_plot is None:
+                first_plot = plot
+            else:
+                plot.setXLink(first_plot)
+            self.graphs[name] = [plot.plot(pen=c) for c in "rgb"]
+
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.addWidget(self.view3D)
+        splitter.addWidget(self.plots)
+        middle.addWidget(splitter)
 
         bottom = QHBoxLayout()
         self.examples_dropdown = QComboBox()
@@ -196,7 +281,7 @@ class MainWindow(QMainWindow):
 
     @property
     def busy(self) -> bool:
-        return self.load_worker is not None
+        return self.load_worker is not None or self.stream_worker is not None
 
     def on_load_progress(self, done) -> None:
         self.progress_bar.setValue(done)
@@ -206,6 +291,7 @@ class MainWindow(QMainWindow):
 
     def on_load_finished(self) -> None:
         self.progress_bar.setVisible(False)
+        self.load_worker.deleteLater()
         self.load_worker = None
         self.set_status("Load finished")
         self.update_ui()
@@ -239,6 +325,18 @@ class MainWindow(QMainWindow):
             self.example_loaded = False
         self.update_ui()
 
+    def start_streaming(self) -> None:
+        pass
+
+    def on_stream_finished(self) -> None:
+        self.stream_worker.deleteLater()
+        self.stream_worker = None
+        self.set_status("Streaming finished")
+        self.update_ui()
+
+    def stop_streaming(self) -> None:
+        pass
+
     def toggle_streaming(self) -> None:
         if not self.streaming:
             self.start_streaming()
@@ -255,7 +353,7 @@ class MainWindow(QMainWindow):
         self.baudrates_dropdown.setEnabled(not self.connected)
         self.rescan_ports_button.setEnabled(not self.connected)
         self.load_example_button.setEnabled(self.connected)
-        self.start_streaming_button.setEnabled(self.connected and self.example_loaded)
+        self.start_streaming_button.setEnabled(self.connected)
 
 
 def main() -> None:

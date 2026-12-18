@@ -44,3 +44,24 @@ class LoadWorker(QThread):
             #    starttime = monotonic()
         self.load_status.emit("Load finished")
         self.load_finished.emit()
+
+
+class StreamWorker(QThread):
+    stream_finished = Signal()
+    stream_status = Signal(str)
+    stream_data = Signal(bytes)
+
+    def __init__(self, device, send_command, parent=None):
+        super().__init__(parent)
+        self.device = device
+        self.send_command = send_command
+
+    def run(self):
+        try:
+            while True:
+                data = self.device.readline()
+                self.stream_data.emit(data)
+        except Exception as e:
+            self.stream_status.emit(f"Streaming error: {e}")
+        finally:
+            self.stream_finished.emit()
