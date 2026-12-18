@@ -6,6 +6,7 @@
  */
 
 #include "app.h"
+#include "main.h"
 #include "sensor/sensor.h"
 #include "serial/serial.h"
 #include "stm32f4xx_hal_uart.h"
@@ -26,6 +27,7 @@ static uint8_t rx_buf[256];
 static uint8_t tx_buf[256];
 
 static uint8_t buf[256];
+static int data_ready = 0;
 
 typedef struct cmd {
   const char *name;
@@ -41,7 +43,6 @@ static void cmd_start(void *);
 static void cmd_stop(void *);
 static void cmd_ready(void *);
 static void cmd_ping(void *);
-
 
 static void handle_command(void);
 static void send_data(void);
@@ -84,21 +85,22 @@ AppError_t app_init(UART_HandleTypeDef *huart, I2C_HandleTypeDef *hi2c) {
 
 void app_run(void) {
   while (1) {
+    if (serial_read_ready()) {
+      handle_command();
+    }
     switch (app_state) {
     case APP_STATE_INIT:
       return; // ran before initialization
       break;
     case APP_STATE_IDLE:
-      if (!serial_read_ready()) {
-        __WFI();
-      }
-      handle_command();
+      __WFI();
       break;
     case APP_STATE_STREAMING:
-      if (!serial_read_ready()) {
+      if (data_ready) {
         send_data();
+        data_ready = 0;
       } else {
-        handle_command();
+        __WFI();
       }
       break;
     default:
@@ -200,12 +202,24 @@ void cmd_delay(void *args) {
 void cmd_start(void *args) {
   (void)args;
   printf("OK\r\n");
+  HAL_NVIC_EnableIRQ(EXTI0_IRQn);
+  if (HAL_GPIO_ReadPin(LSM6DSO16IS_INT1_GPIO_Port, LSM6DSO16IS_INT1_Pin) ==
+      GPIO_PIN_SET) {
+    sample_ready = true; /* already high: data waiting */
+  }
   app_state = APP_STATE_STREAMING;
 }
 void cmd_stop(void *args) {
   (void)args;
+  HAL_NVIC_DisableIRQ(EXTI0_IRQn);
   printf("OK\r\n");
   app_state = APP_STATE_IDLE;
 }
 
 void send_data(void) { printf("DATA\r\n"); }
+
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
+  if (app_state == APP_STATE_STREAMING) {
+    data_ready = 1;
+  }
+}

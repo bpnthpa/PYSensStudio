@@ -88,3 +88,5 @@ SensorError_t sensor_write(sensor_id_t sensor_id, uint8_t reg, uint8_t *data,
   }
   return SENSOR_ERROR_NONE;
 }
+
+
