@@ -67,11 +67,13 @@ class StreamWorker(QThread):
             assert self.send_command(b"START\r\n") == b"OK\r\n"
             while not self.isInterruptionRequested():
                 data = self.device.readline()
+                if not data:
+                    continue
                 self.stream_data.emit(data)
             while self.send_command(b"STOP\r\n") != b"OK\r\n":
                 pass
-
         except Exception as e:
             self.stream_status.emit(f"Streaming error: {e}")
+            print(f"Streaming error: {e}")
         finally:
             self.stream_finished.emit()

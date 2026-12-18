@@ -246,7 +246,7 @@ class MainWindow(QMainWindow):
         port = self.ports_dropdown.currentData()
         baudrate = int(self.baudrates_dropdown.currentText())
         try:
-            self.device = Serial(port, baudrate)
+            self.device = Serial(port, baudrate, timeout=1)
             while True:
                 response = self.send_command(b"READY\r\n")
                 self.set_status(f"READY: {response}")
@@ -386,7 +386,7 @@ class MainWindow(QMainWindow):
         self.baudrates_dropdown.setEnabled(not self.connected)
         self.rescan_ports_button.setEnabled(not self.connected)
         self.load_example_button.setEnabled(self.connected and not self.busy)
-        self.start_streaming_button.setEnabled(self.connected and not self.busy)
+        self.start_streaming_button.setEnabled(self.connected and not self.loading)
         self.start_streaming_button.setText("Start" if not self.streaming else "Stop")
 
 
