@@ -66,7 +66,7 @@ class StreamWorker(QThread):
         try:
             assert self.send_command(b"START\r\n") == b"OK\r\n"
             while not self.isInterruptionRequested():
-                data = self.device.read(19)  # requires robustness check
+                data = self.device.read(17 + 6 + 12 + 2)  # requires robustness check
                 if not data.endswith(b"\r\n"):
                     continue
                 self.stream_data.emit(data)

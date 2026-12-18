@@ -1,6 +1,7 @@
 import json
 import struct
 import sys
+from collections import deque
 from importlib.resources import files
 
 import numpy as np
@@ -8,7 +9,7 @@ import serial
 import serial.tools.list_ports
 from pyqtgraph import GraphicsLayoutWidget
 from pyqtgraph import opengl as gl
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QMatrix4x4, QQuaternion
 from PySide6.QtWidgets import (
     QApplication,
@@ -41,7 +42,9 @@ class MainWindow(QMainWindow):
     BAUDRATES = (115200,)
     EXAMPLES_DIR = files(gui) / "examples"
 
-    PACKET_STRUCT = struct.Struct("<4fB")
+    PACKET_STRUCT = struct.Struct("<4fB3h3h3h")
+    HISTORY = 500
+    REDRAW_FREQUENCY = 30  # in Hz
 
     MAG_ACCURACY_LABELS = (
         {"label": "Uncalibrated", "color": "#e74c3c"},
@@ -134,7 +137,8 @@ class MainWindow(QMainWindow):
         )
         self.box_axes = gl.GLAxisItem()
         self.box_axes.setSize(m + 0.5, m + 0.5, m + 0.5)  # length of each axis
-
+        self.quaternion = QQuaternion(1.0, 0.0, 0.0, 0.0)
+        self.mag_accuracy = 0
         grid = gl.GLGridItem()
         grid.setSize(10, 10)  # total width and depth
         grid.translate(0, 0, -m)  # move it below the board
@@ -151,24 +155,27 @@ class MainWindow(QMainWindow):
         ## )
         self.view3d.addItem(self.box)
 
-        self.plots = GraphicsLayoutWidget()
-        self.graphs = {}
+        self.viewPlots = GraphicsLayoutWidget()
+        self.plots = {}
+        self.queues = {}
         first_plot = None
         for row, (name, title) in enumerate(
             [("acc", "Acc [g]"), ("gyro", "Gyro [dps]"), ("mag", "Mag [gauss]")]
         ):
-            plot = self.plots.addPlot(row=row, col=0, title=title)
-            self.graphs[name] = plot
+            plot = self.viewPlots.addPlot(row=row, col=0, title=title)
             plot.showGrid(x=True, y=True)
             if first_plot is None:
                 first_plot = plot
             else:
                 plot.setXLink(first_plot)
-            self.graphs[name] = [plot.plot(pen=c) for c in "byg"]
+            self.plots[name] = [plot.plot(pen=c) for c in "byg"]  # 3 plots
+            self.queues[name] = [
+                deque(maxlen=self.HISTORY) for _ in range(3)
+            ]  # 3 queues for x, y, z data
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.addWidget(self.view3d)
-        splitter.addWidget(self.plots)
+        splitter.addWidget(self.viewPlots)
 
         self.mag_dot = QLabel()
         self.mag_dot.setFixedSize(10, 10)
@@ -180,9 +187,13 @@ class MainWindow(QMainWindow):
         mag_row.addWidget(self.mag_dot)
         mag_row.addWidget(self.mag_text)
         mag_row.addStretch()
-        middle.addLayout(mag_row)
 
+        middle.addLayout(mag_row)
         middle.addWidget(splitter, 1)
+
+        self.redraw_timer = QTimer(self)
+        self.redraw_timer.setInterval(1000 // self.REDRAW_FREQUENCY)
+        self.redraw_timer.timeout.connect(self.redraw)
 
         bottom = QHBoxLayout()
         self.examples_dropdown = QComboBox()
@@ -376,6 +387,8 @@ class MainWindow(QMainWindow):
         self.stream_worker.stream_status.connect(self.on_stream_status)
         self.stream_worker.stream_data.connect(self.on_stream_data)
         self.stream_worker.stream_stopped.connect(self.on_stream_stopped)
+
+        self.redraw_timer.start()
         self.stream_worker.start()
 
     def on_stream_status(self, status: str) -> None:
@@ -383,16 +396,49 @@ class MainWindow(QMainWindow):
 
     def on_stream_data(self, data: bytes) -> None:
         print(f"Received stream data: {data}")
-        x, y, z, w, accuracy = self.PACKET_STRUCT.unpack(data[0:17])
-        quaternion = QQuaternion(w, x, y, z)
+        (
+            x,
+            y,
+            z,
+            w,
+            accuracy,
+            mag_x,
+            mag_y,
+            mag_z,
+            gyro_x,
+            gyro_y,
+            gyro_z,
+            acc_x,
+            acc_y,
+            acc_z,
+        ) = self.PACKET_STRUCT.unpack(data[0 : 17 + 6 + 12])
+        self.quaternion = QQuaternion(w, x, y, z)
+        self.mag_accuracy = accuracy
+
+        mag_gyro_acc = {
+            "mag": (mag_x, mag_y, mag_z),
+            "gyro": (gyro_x, gyro_y, gyro_z),
+            "acc": (acc_x, acc_y, acc_z),
+        }
+
+        for name, xyz in mag_gyro_acc.items():
+            for queue, value in zip(self.queues[name], xyz):
+                queue.append(value)
+
+    def redraw(self) -> None:
         m = QMatrix4x4()
-        m.rotate(quaternion.normalized())
+        m.rotate(self.quaternion.normalized())
         self.box.setTransform(m)
         self.box_axes.setTransform(m)
-        self.mag_accuracy = accuracy
+
         self.update_mag_accuracy()
 
+        for name, plot in self.plots.items():
+            for queue, graph in zip(self.queues[name], plot):
+                graph.setData(queue)
+
     def on_stream_stopped(self) -> None:
+        self.redraw_timer.stop()
         self.stream_worker.deleteLater()
         self.stream_worker = None
         self.set_status("Streaming stopped")

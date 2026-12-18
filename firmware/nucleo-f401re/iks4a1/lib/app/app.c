@@ -216,11 +216,21 @@ void cmd_stop(void *args) {
 }
 
 void send_data(void) {
-  sensor_write(SENSOR_LSM6DSO16IS, 0x01, (uint8_t[]){0x80}, 1);
-  sensor_read(SENSOR_LSM6DSO16IS, 0x10, buf, 17);
-  sensor_write(SENSOR_LSM6DSO16IS, 0x01, (uint8_t[]){0x80}, 1);
-  memcpy(buf + 17, "\r\n", 2);
-  serial_write(buf, 19);
+  if (sensor_write(SENSOR_LSM6DSO16IS, 0x01, (uint8_t[]){0x80}, 1) || // ISPU
+      sensor_read(SENSOR_LSM6DSO16IS, 0x10, buf, 17) || // quaternion,accuracy
+      sensor_write(SENSOR_LSM6DSO16IS, 0x01, (uint8_t[]){0x40},
+                   1) ||                                    // SENSOR_HUB
+      sensor_read(SENSOR_LSM6DSO16IS, 0x02, buf + 17, 6) || // mag
+      sensor_write(SENSOR_LSM6DSO16IS, 0x01, (uint8_t[]){0x00}, 1) || // MAIN
+      sensor_read(SENSOR_LSM6DSO16IS, 0x22, buf + 17 + 6, 12) ||
+      0 // gyro acc
+  ) {
+    sensor_write(SENSOR_LSM6DSO16IS, 0x01, (uint8_t[]){0x00}, 1);    /* back to main */
+    return;
+  }
+
+  memcpy(buf + 17 + 6 + 12, "\r\n", 2);
+  serial_write(buf, 17 + 6 + 12 + 2);
 }
 
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
